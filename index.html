@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mealime Favorites Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a tool for finding lost favorites, calm and quick
+   IDEA a market produce board: deep basil band, white shelf of photo cards, tomato-red hearts
+   PICTURE the photo wall of every recipe itself, picks marked with a red heart
+   COLOUR basil #1f5e3a band, white ground, ink #14201a, tomato #e0412b accent
+   TYPE Fraunces 600 title + Figtree text
+   LAYOUT green title band, sticky search/filter shelf, auto-fill grid (2 cols phone, 5-6 laptop) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1812);--ink:light-dark(#14201a,#e9efe9);--mute:light-dark(#56645b,#9fb0a5);--band:light-dark(#1f5e3a,#173f29);--bandink:#f4faf5;--card:light-dark(#f4f6f2,#18241c);--line:light-dark(#dfe5dd,#2a3a2f);--tom:#e0412b;--chip:light-dark(#eaf1ea,#1d2e23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:var(--bandink);padding:clamp(22px,4vw,44px) max(5vw,16px) clamp(18px,3vw,30px)}
+.top .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+h1{font:600 clamp(32px,5vw,48px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.top p{margin:0;max-width:60ch;opacity:.92}
+.tally{display:flex;gap:22px}
+.tally div{display:flex;flex-direction:column}
+.tally b{font:600 clamp(26px,4vw,36px)/1 Fraunces,Georgia,serif;white-space:nowrap}
+.tally span{font-size:14px;opacity:.85}
+@media(max-width:600px){.top{padding-block:20px 16px}.top p{font-size:15px}.tally b{font-size:24px}}
+</style>
+<header class="top">
+  <div class="in">
+    <div>
+      <h1>Find your Mealime favorites</h1>
+      <p>Every recipe from Mealime's public catalog, with photos. Tap the ones you recognize to heart them, then copy your list.</p>
+    </div>
+    <div class="tally" aria-live="polite">
+      <div><b id="nAll">1,676</b><span>recipes</span></div>
+      <div><b id="nPick">0</b><span>hearted</span></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.shelf{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px max(5vw,16px) 10px}
+.shelf .in{max-width:1240px;margin:0 auto;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#q{flex:1 1 220px;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);font-size:16px}
+#q:focus{border-color:var(--band)}
+select{height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.btn{height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn[aria-pressed=true]{background:var(--tom);border-color:var(--tom);color:#fff}
+.btn.go{background:var(--band);border-color:var(--band);color:var(--bandink)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;border:0;border-radius:18px;padding:0 14px;background:var(--chip);cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+.status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;color:var(--mute)}
+.short{display:none}
+@media(max-width:600px){.shelf{padding-block:10px 8px}.shelf .in{gap:8px}.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#q{grid-column:1/-1;flex:none}select,.btn{padding:0 8px;font-size:15px}.long{display:none}.short{display:inline}}
+</style>
+<div class="shelf">
+  <div class="in">
+    <div class="row">
+      <input id="q" type="search" placeholder="Search: salmon, taco, peanut…" autocomplete="off" aria-label="Search recipes">
+      <select id="sort" aria-label="Sort">
+        <option value="new">Newest</option>
+        <option value="old">Oldest</option>
+        <option value="az">A to Z</option>
+      </select>
+      <button id="onlyPicks" class="btn" aria-pressed="false"><span class="long">Hearted only</span><span class="short">Hearted</span></button>
+      <button id="copy" class="btn go"><span class="long">Copy my list</span><span class="short">Copy list</span><span id="cN"></span></button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Quick filters"></div>
+    <div class="status"><span id="shown">Loading recipes…</span><span>Hearts are saved in this browser only, so copy your list when you're done.</span></div>
+  </div>
+</div>
+
+<style>
+main{padding:16px max(5vw,16px) 48px}
+.wrap{max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 280px}
+.card[hidden]{display:none}
+.pick{display:block;width:100%;padding:0;border:0;background:none;text-align:start;cursor:pointer}
+.ph{display:block;position:relative;aspect-ratio:1;background:var(--line) no-repeat;background-size:1000% 1000%}
+.hrt{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.hrt svg{width:20px;height:20px;fill:none;stroke:#7a857e;stroke-width:2}
+.card.on .hrt{background:var(--tom)}
+.card.on .hrt svg{fill:#fff;stroke:#fff}
+.card.on{box-shadow:0 0 0 3px var(--tom)}
+.nm{display:block;padding:10px 12px 4px;font-size:15px;line-height:1.3;font-weight:600}
+.open{margin-top:auto;padding:6px 12px 12px;font-size:14px;color:var(--band);text-decoration:none;font-weight:600}
+:root[data-theme=dark] .open{color:#8fd1a6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .open{color:#8fd1a6}}
+.open:hover{text-decoration:underline}
+.empty{padding:48px 0;text-align:center;color:var(--mute)}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.nm{font-size:14px;padding:8px 10px 2px}.open{padding:4px 10px 10px}.status span:last-child{display:none}}
+</style>
+<main><div class="wrap">
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>No recipes match. Try a shorter search or clear the filter.</p>
+</div></main>
+
+<style>
+.sheet{position:fixed;inset:auto 0 0 0;z-index:9;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.15);padding:16px max(5vw,16px) calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet[hidden]{display:none}
+.sheet .in{max-width:760px;margin:0 auto;display:grid;gap:10px}
+.sheet h2{margin:0;font:600 22px/1.2 Fraunces,Georgia,serif}
+.sheet textarea{width:100%;height:min(40vh,320px);border:1.5px solid var(--line);border-radius:10px;padding:10px;font:14px/1.45 Figtree,system-ui,sans-serif;background:var(--card);resize:vertical}
+.sheet p{margin:0;font-size:14px;color:var(--mute)}
+</style>
+<div class="sheet" id="sheet" hidden role="dialog" aria-labelledby="shT">
+  <div class="in">
+    <h2 id="shT">Your hearted recipes</h2>
+    <p id="shMsg"></p>
+    <textarea id="shText" readonly aria-label="Hearted recipe list"></textarea>
+    <div class="row">
+      <button class="btn go" id="shCopy">Copy again</button>
+      <button class="btn" id="shClear">Clear all hearts</button>
+      <button class="btn" id="shClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const KEY = 'mealime-picks-v1';
+const CHIPS = [
+  ['Chicken', /chicken/],
+  ['Beef & steak', /\b(beef|steak|sirloin|rib ?eye|flank|skirt|strip|tenderloin|brisket|bolognese)\b/],
+  ['Pork', /\b(pork|bacon|ham|sausage|chorizo|prosciutto|carnitas|bangers)\b/],
+  ['Turkey', /turkey/],
+  ['Salmon', /salmon/],
+  ['Shrimp', /shrimp|prawn/],
+  ['Other fish', /\b(cod|tilapia|tuna|halibut|fish|trout|scallop|mahi|haddock|sea bass)\b/],
+  ['Lamb', /lamb/],
+  ['Tofu & tempeh', /tofu|tempeh/],
+  ['Pasta', /\b(pasta|spaghetti|penne|fettuccine|linguine|rigatoni|orzo|gnocchi|mac|noodle|noodles|lasagna|ravioli|tortellini)\b/],
+  ['Tacos & Tex-Mex', /\b(taco|tacos|fajita|fajitas|burrito|quesadilla|quesadillas|enchilada|enchiladas|nacho|nachos|tostada|tostadas|tex-mex|salsa)\b/],
+  ['Stir-fry & Asian', /\b(stir-fry|stir fry|teriyaki|thai|korean|sesame|ginger|curry|fried rice|bok choy|kung pao|miso|hoisin|peanut)\b/],
+  ['Soups & stews', /\b(soup|stew|chili|chowder|goulash)\b/],
+  ['Salads', /salad/],
+  ['Bowls', /bowl/],
+  ['Burgers & sandwiches', /\b(burger|burgers|sandwich|sandwiches|wrap|wraps|pita|panini|melt|sliders)\b/],
+  ['Sheet pan', /sheet pan|sheet-pan/],
+  ['Breakfast', /\b(egg|eggs|frittata|omelet|omelette|oatmeal|pancake|pancakes|smoothie|scramble|shakshuka|toast|granola|hash)\b/],
+];
+
+const $ = id => document.getElementById(id);
+const grid = $('grid'), q = $('q'), sortSel = $('sort'), onlyBtn = $('onlyPicks');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8C19.5 15.9 12 20.5 12 20.5z"/></svg>';
+
+let recipes = [], cards = new Map(), picks = new Set(), chip = -1, only = false;
+
+function loadPicks() { try { picks = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { picks = new Set(); } }
+function savePicks() { try { localStorage.setItem(KEY, JSON.stringify([...picks])); } catch (e) {} }
+const urlOf = r => `https://www.mealime.com/recipes/${r.slug}/${r.vid}`;
+const fmt = n => n.toLocaleString('en-US');
+
+$('chips').innerHTML = CHIPS.map((c, i) => `<button class="chip" data-i="${i}" aria-pressed="false">${esc(c[0])}</button>`).join('');
+
+const thumbs = new IntersectionObserver(entries => {
+  for (const en of entries) {
+    if (!en.isIntersecting) continue;
+    const el = en.target, sp = el.dataset.sp, sl = +el.dataset.sl;
+    el.style.backgroundImage = `url(img/s${sp}.webp)`;
+    el.style.backgroundPosition = `${(sl % 10) * 100 / 9}% ${Math.floor(sl / 10) * 100 / 9}%`;
+    thumbs.unobserve(el);
+  }
+}, { rootMargin: '800px 0px' });
+
+function build() {
+  grid.innerHTML = recipes.map(r => `<article class="card${picks.has(r.rid) ? ' on' : ''}" data-rid="${r.rid}">
+<button class="pick" aria-pressed="${picks.has(r.rid)}"><span class="ph" data-sp="${r.sp}" data-sl="${r.sl}"><span class="hrt">${HEART}</span></span><span class="nm">${esc(r.name)}</span></button>
+<a class="open" href="${esc(urlOf(r))}" target="_blank" rel="noopener">Open recipe ↗</a></article>`).join('');
+  for (const el of grid.children) cards.set(+el.dataset.rid, el);
+  for (const ph of grid.querySelectorAll('.ph')) thumbs.observe(ph);
+}
+
+function apply() {
+  const terms = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const rx = chip >= 0 ? CHIPS[chip][1] : null;
+  let n = 0;
+  for (const r of recipes) {
+    const ok = (!only || picks.has(r.rid)) && (!rx || rx.test(r.lc)) && terms.every(t => r.lc.includes(t));
+    cards.get(r.rid).hidden = !ok;
+    if (ok) n++;
+  }
+  $('shown').textContent = `Showing ${fmt(n)} of ${fmt(recipes.length)}`;
+  $('empty').hidden = n > 0;
+  if (only && picks.size === 0) $('empty').textContent = 'No hearts yet. Tap a recipe photo to heart it.';
+  else $('empty').textContent = 'No recipes match. Try a shorter search or clear the filter.';
+}
+
+function order() {
+  const v = sortSel.value;
+  const list = recipes.slice();
+  if (v === 'old') list.reverse();
+  if (v === 'az') list.sort((a, b) => a.name.localeCompare(b.name));
+  const frag = document.createDocumentFragment();
+  for (const r of list) frag.appendChild(cards.get(r.rid));
+  grid.appendChild(frag);
+}
+
+function tally() { $('nPick').textContent = fmt(picks.size); $('cN').textContent = picks.size ? ` (${picks.size})` : ''; }
+
+function listText() {
+  const mine = recipes.filter(r => picks.has(r.rid));
+  return mine.map(r => `${r.name}\n${urlOf(r)}`).join('\n\n');
+}
+
+async function openSheet() {
+  const sheet = $('sheet'), txt = listText();
+  $('shText').value = txt || 'No hearted recipes yet.';
+  sheet.hidden = false;
+  if (!txt) { $('shMsg').textContent = 'Heart some recipes first, then copy the list.'; return; }
+  try { await navigator.clipboard.writeText(txt); $('shMsg').textContent = `Copied ${picks.size} recipe${picks.size === 1 ? '' : 's'}. Paste it into the chat with Claude to save the full recipes.`; }
+  catch (e) { $('shMsg').textContent = 'Copying was blocked here. Select the text below and copy it yourself.'; $('shText').select(); }
+}
+
+grid.addEventListener('click', e => {
+  const b = e.target.closest('.pick'); if (!b) return;
+  const card = b.closest('.card'), rid = +card.dataset.rid;
+  if (picks.has(rid)) picks.delete(rid); else picks.add(rid);
+  const on = picks.has(rid);
+  card.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  savePicks(); tally();
+  if (only && !on) apply();
+});
+q.addEventListener('input', apply);
+sortSel.addEventListener('change', order);
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const i = +b.dataset.i; chip = chip === i ? -1 : i;
+  for (const c of $('chips').children) c.setAttribute('aria-pressed', +c.dataset.i === chip);
+  apply();
+});
+onlyBtn.addEventListener('click', () => { only = !only; onlyBtn.setAttribute('aria-pressed', only); apply(); });
+$('copy').addEventListener('click', openSheet);
+$('shCopy').addEventListener('click', openSheet);
+$('shClose').addEventListener('click', () => { $('sheet').hidden = true; resetClear(); });
+let armed = false;
+function resetClear() { armed = false; $('shClear').textContent = 'Clear all hearts'; }
+$('shClear').addEventListener('click', () => {
+  if (!armed) { armed = true; $('shClear').textContent = 'Tap again to clear'; return; }
+  picks.clear(); savePicks(); tally(); resetClear();
+  for (const c of cards.values()) { c.classList.remove('on'); c.querySelector('.pick').setAttribute('aria-pressed', 'false'); }
+  $('shText').value = 'No hearted recipes yet.'; $('shMsg').textContent = 'All hearts cleared.'; apply();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('sheet').hidden = true; resetClear(); } });
+
+loadPicks(); tally();
+fetch('recipes.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(rows => {
+  recipes = rows.map(([rid, name, slug, vid, sp, sl]) => ({ rid, name, slug, vid, sp, sl, lc: name.toLowerCase() }));
+  $('nAll').textContent = fmt(recipes.length);
+  build(); apply();
+}).catch(err => { $('shown').textContent = 'Could not load the recipe list. Reload the page to try again.'; });
+}
+</script>
+</body>
+</html>
